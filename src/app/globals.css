@@ -1,0 +1,171 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --yellow: #ffc900;
+  --gold: #ffb800;
+  --cheese: #ffe15a;
+  --brown: #401a0a;
+  --cream: #fff1c9;
+  --white: #fffcf5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--white);
+  color: var(--brown);
+  font-family: var(--font-body), ui-rounded, 'Nunito', system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display), ui-rounded, 'Fredoka', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: var(--yellow);
+  color: var(--brown);
+}
+
+:focus-visible {
+  outline: 3px solid var(--brown);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border-[3px] border-chocolate px-6 py-3 font-display font-bold uppercase tracking-wide transition-all duration-200 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-sunshine text-chocolate shadow-softsticker hover:-translate-y-1 hover:shadow-sticker;
+  }
+  .btn-brown {
+    @apply btn bg-chocolate text-cream shadow-softsticker hover:-translate-y-1 hover:shadow-sticker;
+  }
+  .btn-outline {
+    @apply btn bg-softwhite text-chocolate hover:bg-cream hover:-translate-y-1;
+  }
+  .btn-small {
+    @apply px-4 py-2 text-sm;
+  }
+  .sticker-card {
+    @apply rounded-[2rem] border-[3px] border-chocolate bg-softwhite shadow-softsticker;
+  }
+  .sticker-label {
+    @apply inline-flex items-center rounded-full border-2 border-chocolate bg-sunshine px-3 py-1 font-display text-xs font-bold uppercase tracking-widest text-chocolate;
+  }
+  .section-shell {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .field {
+    @apply w-full rounded-2xl border-2 border-chocolate/25 bg-softwhite px-4 py-3 font-body text-chocolate outline-none transition placeholder:text-chocolate/40 focus:border-chocolate;
+  }
+  .label {
+    @apply mb-1.5 block font-display text-sm font-bold uppercase tracking-wide text-chocolate/80;
+  }
+  .pill-nav {
+    @apply inline-flex items-center gap-2 rounded-full border-2 border-chocolate bg-softwhite px-4 py-2 font-display text-sm font-bold text-chocolate transition hover:bg-sunshine;
+  }
+}
+
+@layer utilities {
+  .text-stroke {
+    -webkit-text-stroke: 2px var(--brown);
+  }
+  .noise {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .hide-scrollbar {
+    scrollbar-width: none;
+  }
+  .shadow-hard {
+    box-shadow: 5px 5px 0 var(--brown);
+  }
+}
+
+@keyframes kernel-float-a {
+  0%, 100% { transform: translate(0, 0) rotate(-12deg); }
+  50% { transform: translate(10px, -22px) rotate(18deg); }
+}
+@keyframes kernel-float-b {
+  0%, 100% { transform: translate(0, 0) rotate(10deg); }
+  50% { transform: translate(-12px, -18px) rotate(-20deg); }
+}
+.kernel-a { animation: kernel-float-a 6s ease-in-out infinite; }
+.kernel-b { animation: kernel-float-b 7.5s ease-in-out infinite; }
+
+@keyframes drip {
+  0% { transform: translateY(-10px) scaleY(0.5); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(55px) scaleY(1.25); opacity: 0; }
+}
+.drip { animation: drip 2.8s ease-in infinite; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-15vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+.confetti { animation: confetti-fall 3.4s linear forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Product image zoom */
+.zoom-frame {
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.zoom-frame img {
+  transition: transform 0.4s ease;
+}
+.zoom-frame:hover img,
+.zoom-frame[data-zoom='true'] img {
+  transform: scale(1.45);
+}
+
+/* Tables */
+.data-table th {
+  @apply border-b-2 border-chocolate/20 px-4 py-3 text-left font-display text-xs uppercase tracking-wider text-chocolate/70;
+}
+.data-table td {
+  @apply border-b border-chocolate/10 px-4 py-3 text-sm;
+}
+.data-table tr:hover td {
+  @apply bg-cream/40;
+}
+
+/* Printable receipts */
+@media print {
+  header, footer, .no-print, .mobile-bottom-nav, .whatsapp-button {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  main {
+    min-height: 0 !important;
+  }
+  .section-shell {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
