@@ -1,6 +1,8 @@
-# Supabase is a data mirror
+# Supabase
 
-The website runs on **local SQLite** (`data/makai-wakai.db`). Supabase is only a copy of the data — the site does not read from or depend on Supabase at runtime.
+Locally the website runs on **SQLite** (`data/makai-wakai.db`) and Supabase keeps a copy.
+On Vercel, Supabase is the **live runtime database** — see `VERCEL.md` for the deployment
+checklist. Keep the mirror synced with `npm run db:sync` after changing local catalog data.
 
 ## Setup
 
@@ -18,9 +20,9 @@ npm run db:sync           # one-off full mirror of local SQLite data into Supaba
 Set in `.env.local` (never commit this file):
 
 ```dotenv
-SUPABASE_URL=https://zdpovanvzsaemgonrgaf.supabase.co
-SUPABASE_SECRET_KEY=sb_secret_...
-SUPABASE_DB_URL=postgresql://postgres.zdpovanvzsaemgonrgaf:PASSWORD@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+SUPABASE_DB_URL=postgresql://postgres.YOUR_PROJECT_REF:PASSWORD@YOUR_REGION.pooler.supabase.com:5432/postgres
 ```
 
 The secret key is admin-level and is used only in server-side code. It is never sent to the browser.

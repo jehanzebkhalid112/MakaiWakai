@@ -47,7 +47,7 @@ function insertStatement(table: string, row: Row): string {
   return `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${values.join(', ')})`;
 }
 
-function rowsFor(table: string): Row[] {
+async function rowsFor(table: string): Promise<Row[]> {
   return getDb().prepare(`SELECT * FROM ${table}`).all<Row>();
 }
 
@@ -66,10 +66,10 @@ export function scheduleOrderSync(orderId: number): void {
 export async function syncOrderToSupabase(orderId: number): Promise<void> {
   if (!isSupabaseEnabled()) return;
   const db = getDb();
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get<Row>(orderId);
+  const order = await db.prepare('SELECT * FROM orders WHERE id = ?').get<Row>(orderId);
   if (!order) return;
-  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all<Row>(orderId);
-  const payments = db.prepare('SELECT * FROM payments WHERE order_id = ?').all<Row>(orderId);
+  const items = await db.prepare('SELECT * FROM order_items WHERE order_id = ?').all<Row>(orderId);
+  const payments = await db.prepare('SELECT * FROM payments WHERE order_id = ?').all<Row>(orderId);
 
   const statements: string[] = [
     `DELETE FROM orders WHERE id = ${orderId} OR idempotency_key = ${sqlLiteral(order.idempotency_key)}`,
@@ -87,7 +87,7 @@ export async function syncOrderToSupabase(orderId: number): Promise<void> {
 /** Writes a "order confirmed" message into Supabase for the admin to see. */
 export async function notifyOrderConfirmed(orderId: number): Promise<void> {
   if (!isSupabaseEnabled()) return;
-  const order = getDb()
+  const order = await getDb()
     .prepare('SELECT order_number, guest_name, phone, total, status FROM orders WHERE id = ?')
     .get<{ order_number: string; guest_name: string; phone: string; total: number; status: string }>(orderId);
   if (!order || order.status !== 'confirmed') return;
@@ -110,7 +110,7 @@ export async function syncAllToSupabase(): Promise<Record<string, number>> {
 
   for (const table of DELETE_ORDER) statements.push(`DELETE FROM ${table} WHERE 1 = 1`);
   for (const table of INSERT_ORDER) {
-    const rows = rowsFor(table);
+    const rows = await rowsFor(table);
     counts[table] = rows.length;
     for (const row of rows) statements.push(insertStatement(table, row));
   }

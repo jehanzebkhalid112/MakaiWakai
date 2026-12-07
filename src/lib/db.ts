@@ -1,28 +1,39 @@
 /**
- * Local SQLite database. This is the runtime source of truth for the site.
- * The Supabase mirror only receives copies of data (see lib/supabase-sync.ts).
+ * Database entry point.
+ *
+ * - Local development: SQLite at `data/makai-wakai.db` (see getDb below).
+ * - Vercel / serverless: Supabase Postgres via `lib/db-postgres.ts`.
+ *
+ * The SQLite filesystem code is never reached in a serverless runtime, so a
+ * read-only deployment can never try to create `/var/task/data`.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { getPostgresDb } from './db-postgres';
 
 export interface DbRunResult {
   changes: number;
   lastInsertRowid: number | bigint;
 }
 
+/**
+ * Statements may run synchronously (local SQLite) or asynchronously (Supabase
+ * Postgres on Vercel). Callers should `await` every statement result so both
+ * runtime modes behave identically.
+ */
 export interface DbStatement {
-  get<T = unknown>(...params: unknown[]): T | undefined;
-  all<T = unknown>(...params: unknown[]): T[];
-  run(...params: unknown[]): DbRunResult;
+  get<T = unknown>(...params: unknown[]): T | undefined | Promise<T | undefined>;
+  all<T = unknown>(...params: unknown[]): T[] | Promise<T[]>;
+  run(...params: unknown[]): DbRunResult | Promise<DbRunResult>;
 }
 
 export interface DbLike {
   prepare(sql: string, ...params: unknown[]): DbStatement;
-  exec(sql: string): void;
-  pragma(sql: string): unknown;
-  transaction<T>(fn: () => T): () => T;
+  exec(sql: string): void | Promise<void>;
+  pragma(sql: string): unknown | Promise<unknown>;
+  transaction<T>(fn: () => T | Promise<T>): () => T | Promise<T>;
 }
 
 const SCHEMA = `
@@ -320,8 +331,45 @@ class SqliteStatement implements DbStatement {
 
 let instance: DbLike | null = null;
 
+/**
+ * Detect a read-only serverless filesystem. Vercel exposes several of these
+ * variables; the `/var/task` working directory is the final safety net so a
+ * deployment can never fall through to the SQLite filesystem branch.
+ */
+export function isServerlessRuntime(): boolean {
+  if (
+    process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.VERCEL_URL ||
+    process.env.NOW_REGION ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME
+  ) {
+    return true;
+  }
+  const cwd = process.cwd();
+  return cwd === '/var/task' || cwd.startsWith('/var/task/');
+}
+
+/** Whether database access must go through Supabase Postgres. */
+export function usePostgres(): boolean {
+  const mode = (process.env.MW_RUNTIME_DB || '').toLowerCase();
+  if (mode === 'sqlite') return false;
+  if (mode === 'postgres') return true;
+  return isServerlessRuntime();
+}
+
 export function getDb(): DbLike {
+  if (isServerlessRuntime() && !usePostgres()) {
+    throw new Error(
+      'SQLite cannot run on a serverless deployment. Remove MW_RUNTIME_DB=sqlite and configure SUPABASE_DB_URL.',
+    );
+  }
+  if (usePostgres()) return getPostgresDb();
   if (!instance) {
+    // Defense in depth: never touch the filesystem in a serverless runtime.
+    if (isServerlessRuntime()) {
+      throw new Error('Refusing to create a SQLite database on a serverless filesystem.');
+    }
     const directory = path.join(process.cwd(), 'data');
     fs.mkdirSync(directory, { recursive: true });
     const sqlite = new Database(path.join(directory, 'makai-wakai.db'));
@@ -337,16 +385,31 @@ export function getDb(): DbLike {
       pragma(sql: string) {
         return sqlite.pragma(sql);
       },
-      transaction<T>(fn: () => T) {
-        return sqlite.transaction(fn);
+      transaction<T>(fn: () => T | Promise<T>) {
+        return async () => {
+          sqlite.exec('BEGIN');
+          try {
+            const result = await fn();
+            sqlite.exec('COMMIT');
+            return result;
+          } catch (error) {
+            sqlite.exec('ROLLBACK');
+            throw error;
+          }
+        };
       },
     };
   }
   return instance;
 }
 
-export function initSchema(): void {
-  getDb().exec(SCHEMA);
+export async function initSchema(): Promise<void> {
+  if (isServerlessRuntime() || usePostgres()) {
+    throw new Error(
+      'Schema setup is a local SQLite task. Apply supabase/schema.sql in the Supabase dashboard instead.',
+    );
+  }
+  await getDb().exec(SCHEMA);
 }
 
 export function dbPathForDocs(): string {

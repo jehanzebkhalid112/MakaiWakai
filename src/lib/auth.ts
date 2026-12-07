@@ -56,7 +56,7 @@ export async function clearSessionCookie(): Promise<void> {
   store.delete(SESSION_COOKIE);
 }
 
-export function getUserById(id: number) {
+export async function getUserById(id: number) {
   return getDb()
     .prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?')
     .get<{ id: number; name: string; email: string; phone: string | null; role: string; created_at: string }>(id);

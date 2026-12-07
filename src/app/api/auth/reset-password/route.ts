@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
 
   const newHash = await bcrypt.hash(parsed.data.password, 12);
   const db = getDb();
-  db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, row.user_id);
-    db.prepare("UPDATE password_reset_tokens SET used_at = datetime('now') WHERE id = ?").run(row.id);
+  await db.transaction(async () => {
+    await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, row.user_id);
+    await db.prepare("UPDATE password_reset_tokens SET used_at = datetime('now') WHERE id = ?").run(row.id);
   })();
 
   return ok({ message: 'Password updated. You can now log in.' });

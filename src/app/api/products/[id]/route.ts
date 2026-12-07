@@ -66,26 +66,26 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
 
   try {
     const db = getDb();
-    db.transaction(() => {
+    await db.transaction(async () => {
       if (entries.length > 0) {
         const sets = entries.map(([key]) => `${fieldMap[key]} = ?`);
         const values = entries.map(([key, value]) => (typeof value === 'boolean' ? (value ? 1 : 0) : value));
-        db.prepare(`UPDATE products SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...values, id);
+        await db.prepare(`UPDATE products SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...values, id);
       }
       if (raw.gallery !== undefined) {
-        db.prepare(`UPDATE products SET gallery_json = ?, updated_at = datetime('now') WHERE id = ?`).run(
+        await db.prepare(`UPDATE products SET gallery_json = ?, updated_at = datetime('now') WHERE id = ?`).run(
           JSON.stringify(raw.gallery),
           id,
         );
       }
 
       if (variantsResult) {
-        db.prepare('DELETE FROM product_variants WHERE product_id = ?').run(id);
+        await db.prepare('DELETE FROM product_variants WHERE product_id = ?').run(id);
         const insertVariant = db.prepare(
           'INSERT INTO product_variants (product_id, name, price_delta_pkr, sku, is_available, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
         );
-        variantsResult.data.forEach((variant, index) => {
-          insertVariant.run(
+        for (const [index, variant] of variantsResult.data.entries()) {
+          await insertVariant.run(
             id,
             variant.name,
             variant.priceDelta,
@@ -93,17 +93,16 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
             variant.isAvailable === false ? 0 : 1,
             index,
           );
-        });
+        }
       }
 
       if (groupsResult) {
-        const groupIds = db
+        const groups = await db
           .prepare('SELECT id FROM option_groups WHERE product_id = ?')
-          .all<{ id: number }>(id)
-          .map((group) => group.id);
+          .all<{ id: number }>(id);
         const deleteValues = db.prepare('DELETE FROM option_values WHERE group_id = ?');
-        for (const groupId of groupIds) deleteValues.run(groupId);
-        db.prepare('DELETE FROM option_groups WHERE product_id = ?').run(id);
+        for (const group of groups) await deleteValues.run(group.id);
+        await db.prepare('DELETE FROM option_groups WHERE product_id = ?').run(id);
 
         const insertGroup = db.prepare(
           'INSERT INTO option_groups (product_id, name, is_required, max_selections, sort_order) VALUES (?, ?, ?, ?, ?)',
@@ -111,20 +110,19 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         const insertValue = db.prepare(
           'INSERT INTO option_values (group_id, name, price_delta_pkr, is_available, sort_order) VALUES (?, ?, ?, ?, ?)',
         );
-        groupsResult.data.forEach((group, index) => {
-          const groupId = Number(
-            insertGroup.run(id, group.name, group.isRequired ? 1 : 0, group.maxSelections, index).lastInsertRowid,
-          );
-          group.values.forEach((value, valueIndex) => {
-            insertValue.run(
+        for (const [index, group] of groupsResult.data.entries()) {
+          const result = await insertGroup.run(id, group.name, group.isRequired ? 1 : 0, group.maxSelections, index);
+          const groupId = Number(result.lastInsertRowid);
+          for (const [valueIndex, value] of group.values.entries()) {
+            await insertValue.run(
               groupId,
               value.name,
               value.priceDelta,
               value.isAvailable === false ? 0 : 1,
               valueIndex,
             );
-          });
-        });
+          }
+        }
       }
     })();
   } catch (error) {

@@ -1,9 +1,14 @@
 /**
- * Server-side Supabase REST client used only by the data mirror.
- * The website itself reads and writes local SQLite (see lib/db.ts).
+ * Server-side Supabase REST client.
+ *
+ * Locally the site runs on SQLite and this module mirrors data into Supabase.
+ * On Vercel, Supabase Postgres is the runtime database (see lib/db.ts), so the
+ * mirror is disabled and nothing is copied twice.
  *
  * supabase/schema.sql creates the tables and the mw_* RPC helpers below.
  */
+
+import { usePostgres } from './db';
 
 export interface SupabaseConfig {
   url: string;
@@ -18,6 +23,8 @@ export function getSupabaseConfig(): SupabaseConfig | null {
 }
 
 export function isSupabaseEnabled(): boolean {
+  // When Supabase IS the runtime database there is nothing to mirror.
+  if (usePostgres()) return false;
   return getSupabaseConfig() !== null;
 }
 

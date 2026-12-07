@@ -29,8 +29,8 @@ export async function sendEmail(opts: { to: string; subject: string; text: strin
   }
 }
 
-export function whatsappLink(message?: string): string | null {
-  const settings = getSettings();
+export async function whatsappLink(message?: string): Promise<string | null> {
+  const settings = await getSettings();
   const number = settings.whatsapp_number.replace(/[^\d]/g, '');
   if (!number) return null;
   return `https://wa.me/${number}${message ? `?text=${encodeURIComponent(message)}` : ''}`;
@@ -68,8 +68,8 @@ export async function sendWhatsAppNotification(message: string): Promise<{ sent:
   }
 }
 
-export function enabledPaymentMethods() {
-  const settings = getSettings();
+export async function enabledPaymentMethods() {
+  const settings = await getSettings();
   const methods = settings.payment_methods;
   return Object.entries(methods)
     .filter(([, enabled]) => enabled)

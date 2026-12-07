@@ -81,8 +81,8 @@ export async function POST(request: NextRequest) {
   let orderId = 0;
   try {
     const db = getDb();
-    orderId = db.transaction(() => {
-      const result = db
+    orderId = await db.transaction(async () => {
+      const result = await db
         .prepare(
           `INSERT INTO orders (
              order_number, user_id, guest_name, guest_email, phone, order_type, status,
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
         'UPDATE products SET stock_qty = stock_qty - ? WHERE id = ? AND track_inventory = 1',
       );
       for (const line of priced.lines) {
-        insertItem.run(
+        await insertItem.run(
           newOrderId,
           line.productId,
           line.variantId,
@@ -147,17 +147,17 @@ export async function POST(request: NextRequest) {
           line.unitPrice,
           line.lineTotal,
         );
-        reduceStock.run(line.quantity, line.productId);
+        await reduceStock.run(line.quantity, line.productId);
       }
 
-      db.prepare('INSERT INTO payments (order_id, method, amount, status) VALUES (?, ?, ?, ?)').run(
+      await db.prepare('INSERT INTO payments (order_id, method, amount, status) VALUES (?, ?, ?, ?)').run(
         newOrderId,
         body.paymentMethod,
         priced.total,
         paymentStatus,
       );
       if (priced.couponCode) {
-        db.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').run(priced.couponCode);
+        await db.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').run(priced.couponCode);
       }
       return newOrderId;
     })();

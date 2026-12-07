@@ -110,19 +110,19 @@ const PRODUCT_SELECT = `
   LEFT JOIN categories c ON c.id = p.category_id
 `;
 
-export function getFlavors(activeOnly = true): Flavor[] {
-  const rows = getDb()
+export async function getFlavors(activeOnly = true): Promise<Flavor[]> {
+  const rows = await getDb()
     .prepare(`SELECT * FROM flavors ${activeOnly ? 'WHERE is_active = 1' : ''} ORDER BY sort_order, id`)
     .all<FlavorRow>();
   return rows.map(hydrateFlavor);
 }
 
-export function getFlavorBySlug(slug: string): Flavor | undefined {
-  const row = getDb().prepare('SELECT * FROM flavors WHERE slug = ?').get<FlavorRow>(slug);
+export async function getFlavorBySlug(slug: string): Promise<Flavor | undefined> {
+  const row = await getDb().prepare('SELECT * FROM flavors WHERE slug = ?').get<FlavorRow>(slug);
   return row ? hydrateFlavor(row) : undefined;
 }
 
-export function getCategories(activeOnly = true): Category[] {
+export async function getCategories(activeOnly = true): Promise<Category[]> {
   return getDb()
     .prepare(`SELECT * FROM categories ${activeOnly ? 'WHERE is_active = 1' : ''} ORDER BY sort_order, id`)
     .all<Category>();
@@ -139,7 +139,7 @@ export interface ProductFilters {
   sort?: 'featured' | 'price_asc' | 'price_desc' | 'name';
 }
 
-export function listProducts(filters: ProductFilters = {}): Product[] {
+export async function listProducts(filters: ProductFilters = {}): Promise<Product[]> {
   const where: string[] = [];
   const params: unknown[] = [];
 
@@ -176,23 +176,23 @@ export function listProducts(filters: ProductFilters = {}): Product[] {
           ? 'p.name ASC'
           : 'p.sort_order, p.id';
 
-  const rows = getDb()
+  const rows = await getDb()
     .prepare(`${PRODUCT_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${order}`)
     .all<ProductRow>(...params);
   return rows.map(hydrateProduct);
 }
 
-export function getProductBySlug(slug: string): Product | undefined {
-  const row = getDb().prepare(`${PRODUCT_SELECT} WHERE p.slug = ?`).get<ProductRow>(slug);
+export async function getProductBySlug(slug: string): Promise<Product | undefined> {
+  const row = await getDb().prepare(`${PRODUCT_SELECT} WHERE p.slug = ?`).get<ProductRow>(slug);
   return row ? hydrateProduct(row) : undefined;
 }
 
-export function getProductById(id: number): Product | undefined {
-  const row = getDb().prepare(`${PRODUCT_SELECT} WHERE p.id = ?`).get<ProductRow>(id);
+export async function getProductById(id: number): Promise<Product | undefined> {
+  const row = await getDb().prepare(`${PRODUCT_SELECT} WHERE p.id = ?`).get<ProductRow>(id);
   return row ? hydrateProduct(row) : undefined;
 }
 
-export function getVariants(productId: number, availableOnly = true): Variant[] {
+export async function getVariants(productId: number, availableOnly = true): Promise<Variant[]> {
   return getDb()
     .prepare(
       `SELECT * FROM product_variants WHERE product_id = ? ${availableOnly ? 'AND is_available = 1' : ''} ORDER BY sort_order, id`,
@@ -200,20 +200,20 @@ export function getVariants(productId: number, availableOnly = true): Variant[] 
     .all<Variant>(productId);
 }
 
-export function getOptionGroups(productId: number): OptionGroup[] {
-  const groups = getDb()
+export async function getOptionGroups(productId: number): Promise<OptionGroup[]> {
+  const groups = await getDb()
     .prepare('SELECT id, product_id, name, is_required, max_selections FROM option_groups WHERE product_id = ? ORDER BY sort_order, id')
     .all<Omit<OptionGroup, 'values'>>(productId);
-  return groups.map((group) => ({
+  return Promise.all(groups.map(async (group) => ({
     ...group,
-    values: getDb()
+    values: await getDb()
       .prepare('SELECT id, group_id, name, price_delta_pkr, is_available FROM option_values WHERE group_id = ? AND is_available = 1 ORDER BY sort_order, id')
       .all<OptionValue>(group.id),
-  }));
+  })));
 }
 
-export function getRelatedProducts(product: Product, limit = 4): Product[] {
-  const rows = getDb()
+export async function getRelatedProducts(product: Product, limit = 4): Promise<Product[]> {
+  const rows = await getDb()
     .prepare(
       `${PRODUCT_SELECT} WHERE p.id != ? AND (p.flavor_id = ? OR p.category_id = ?) ORDER BY p.sort_order LIMIT ?`,
     )

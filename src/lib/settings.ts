@@ -4,8 +4,8 @@ import { DEFAULT_HOURS, DEFAULT_SETTINGS, type StoreSettings } from './default-s
 export { DEFAULT_SETTINGS, DEFAULT_HOURS } from './default-settings';
 export type { StoreSettings, PaymentMethodKey } from './default-settings';
 
-export function getSettings(): StoreSettings {
-  const rows = getDb()
+export async function getSettings(): Promise<StoreSettings> {
+  const rows = await getDb()
     .prepare('SELECT key, value FROM settings')
     .all<{ key: string; value: string }>();
   const stored = rows.reduce<Record<string, unknown>>((acc, row) => {
@@ -25,8 +25,8 @@ export function getSettings(): StoreSettings {
   } as StoreSettings;
 }
 
-export function setSetting(key: string, value: unknown): void {
-  getDb()
+export async function setSetting(key: string, value: unknown): Promise<void> {
+  await getDb()
     .prepare(
       `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
@@ -34,8 +34,8 @@ export function setSetting(key: string, value: unknown): void {
     .run(key, JSON.stringify(value));
 }
 
-export function publicSettings(): Partial<StoreSettings> {
-  const s = getSettings();
+export async function publicSettings(): Promise<Partial<StoreSettings>> {
+  const s = await getSettings();
   return {
     site_name: s.site_name,
     slogan: s.slogan,

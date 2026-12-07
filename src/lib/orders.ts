@@ -41,7 +41,7 @@ export interface PricedCart {
 
 export class CartPricingError extends Error {}
 
-export function priceCart(items: CartInputItem[]): PricedCart {
+export async function priceCart(items: CartInputItem[]): Promise<PricedCart> {
   if (!Array.isArray(items) || items.length === 0) {
     throw new CartPricingError('Your cart is empty.');
   }
@@ -53,7 +53,7 @@ export function priceCart(items: CartInputItem[]): PricedCart {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 30) {
       throw new CartPricingError('Invalid item quantity.');
     }
-    const product = getProductById(Number(item.productId));
+    const product = await getProductById(Number(item.productId));
     if (!product) throw new CartPricingError('One of your items is no longer available.');
     if (!product.is_available) throw new CartPricingError(`${product.name} is currently unavailable.`);
     if (product.price_pkr === null || Number.isNaN(Number(product.price_pkr))) {
@@ -63,7 +63,7 @@ export function priceCart(items: CartInputItem[]): PricedCart {
       throw new CartPricingError(`Only ${product.stock_qty} of ${product.name} are available.`);
     }
 
-    const variants = getVariants(product.id);
+    const variants = await getVariants(product.id);
     let variantDelta = 0;
     let sizeName = 'Standard';
     if (item.variantId) {
@@ -75,7 +75,7 @@ export function priceCart(items: CartInputItem[]): PricedCart {
       throw new CartPricingError('Please choose a size.');
     }
 
-    const groups = getOptionGroups(product.id);
+    const groups = await getOptionGroups(product.id);
     const selectedIds = Array.isArray(item.optionValueIds) ? item.optionValueIds.map(Number) : [];
     const selectedSet = new Set(selectedIds);
     const options: string[] = [];
@@ -120,8 +120,8 @@ export function priceCart(items: CartInputItem[]): PricedCart {
   return { lines, subtotal, discount: 0, deliveryFee: 0, tax: 0, total: subtotal };
 }
 
-export function findDeliveryZone(area: string, city: string) {
-  const zones = getDb()
+export async function findDeliveryZone(area: string, city: string) {
+  const zones = await getDb()
     .prepare('SELECT * FROM delivery_zones WHERE is_active = 1 ORDER BY id')
     .all<{
       id: number;
@@ -145,10 +145,10 @@ export function findDeliveryZone(area: string, city: string) {
   });
 }
 
-export function validateCoupon(code: string, subtotal: number) {
+export async function validateCoupon(code: string, subtotal: number) {
   const normalized = code.trim().toUpperCase();
   if (!normalized) return null;
-  const coupon = getDb()
+  const coupon = await getDb()
     .prepare('SELECT * FROM coupons WHERE code = ? AND is_active = 1')
     .get<{
       id: number;
@@ -177,16 +177,16 @@ export function validateCoupon(code: string, subtotal: number) {
   return { ...coupon, discount };
 }
 
-export function finalizeTotals(
+export async function finalizeTotals(
   priced: PricedCart,
   opts: { orderType: 'delivery' | 'pickup'; city: string; area: string; couponCode?: string },
-): PricedCart {
-  const settings = getSettings();
+): Promise<PricedCart> {
+  const settings = await getSettings();
   let discount = 0;
   let couponCode: string | undefined;
 
   if (opts.couponCode) {
-    const coupon = validateCoupon(opts.couponCode, priced.subtotal);
+    const coupon = await validateCoupon(opts.couponCode, priced.subtotal);
     if (coupon) {
       discount = coupon.discount;
       couponCode = coupon.code;
@@ -195,7 +195,7 @@ export function finalizeTotals(
 
   let deliveryFee = 0;
   if (opts.orderType === 'delivery') {
-    const zone = findDeliveryZone(opts.area, opts.city);
+    const zone = await findDeliveryZone(opts.area, opts.city);
     if (!zone) {
       throw new CartPricingError(
         'No delivery zone matches your address yet. Please contact the business.',
